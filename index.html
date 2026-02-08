@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class Name Drawer</title>
+
+<style>
+  body {
+    font-family: system-ui, sans-serif;
+    max-width: 900px;
+    margin: auto;
+    padding: 20px;
+  }
+  h1 { margin-bottom: 5px; }
+  .card {
+    border: 1px solid #ccc;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  input, select, button, textarea {
+    font: inherit;
+    padding: 8px;
+    margin-top: 6px;
+  }
+  button { cursor: pointer; }
+  .big {
+    font-size: 1.8rem;
+    font-weight: bold;
+    text-align: center;
+    padding: 16px;
+    border: 2px dashed #999;
+    border-radius: 10px;
+    margin-top: 12px;
+  }
+  .pill {
+    display: inline-block;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid #aaa;
+    margin: 4px;
+  }
+</style>
+</head>
+
+<body>
+
+<h1>🎲 Class Name Drawer</h1>
+<p>Select a class and randomly draw names.</p>
+
+<div class="card">
+  <label><strong>Select Class</strong></label><br>
+  <select id="groupSelect"></select>
+</div>
+
+<div class="card">
+  <h2>Names</h2>
+
+  <input id="nameInput" placeholder="Enter name">
+  <button onclick="addName()">Add Name</button>
+
+  <textarea id="bulkInput" rows="4" placeholder="Bulk add (one name per line)"></textarea>
+  <button onclick="bulkAdd()">Add All</button>
+
+  <div id="namesList"></div>
+</div>
+
+<div class="card">
+  <label>
+    <input type="checkbox" id="noRepeat" checked>
+    No repeats (remove name after draw)
+  </label>
+
+  <button onclick="drawName()">Draw Name</button>
+  <button onclick="resetPool()">Reset Pool</button>
+
+  <div class="big" id="result">—</div>
+</div>
+
+<script>
+const STORAGE_KEY = "fixedGroupNameDrawer";
+
+// Fixed groups
+const FIXED_GROUPS = [
+  "MAT071A",
+  "MAG111A",
+  "MAT101D",
+  "WBG101F"
+];
+
+let data = loadData();
+
+function loadData() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) return JSON.parse(raw);
+
+  // First load → initialise groups
+  const groups = {};
+  FIXED_GROUPS.forEach(g => {
+    groups[g] = { names: [], pool: [] };
+  });
+
+  return { groups, selected: FIXED_GROUPS[0] };
+}
+
+function saveData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function currentGroup() {
+  return data.groups[data.selected];
+}
+
+function render() {
+  const select = document.getElementById("groupSelect");
+  select.innerHTML = "";
+  FIXED_GROUPS.forEach(g => {
+    const opt = document.createElement("option");
+    opt.value = g;
+    opt.textContent = g;
+    select.appendChild(opt);
+  });
+  select.value = data.selected;
+
+  const list = document.getElementById("namesList");
+  list.innerHTML = "";
+  currentGroup().names.forEach(n => {
+    const span = document.createElement("span");
+    span.className = "pill";
+    span.textContent = n;
+    list.appendChild(span);
+  });
+
+  saveData();
+}
+
+document.getElementById("groupSelect").addEventListener("change", e => {
+  data.selected = e.target.value;
+  render();
+});
+
+function addName() {
+  const input = document.getElementById("nameInput");
+  const name = input.value.trim();
+  if (!name) return;
+
+  const group = currentGroup();
+  if (!group.names.includes(name)) {
+    group.names.push(name);
+    group.pool.push(name);
+  }
+  input.value = "";
+  render();
+}
+
+function bulkAdd() {
+  const lines = document.getElementById("bulkInput").value.split("\n");
+  lines.forEach(l => {
+    const name = l.trim();
+    if (name && !currentGroup().names.includes(name)) {
+      currentGroup().names.push(name);
+      currentGroup().pool.push(name);
+    }
+  });
+  document.getElementById("bulkInput").value = "";
+  render();
+}
+
+function drawName() {
+  const group = currentGroup();
+  if (group.pool.length === 0) {
+    document.getElementById("result").textContent = "No names left";
+    return;
+  }
+  const index = Math.floor(Math.random() * group.pool.length);
+  const name = group.pool[index];
+  document.getElementById("result").textContent = name;
+
+  if (document.getElementById("noRepeat").checked) {
+    group.pool.splice(index, 1);
+  }
+  saveData();
+}
+
+function resetPool() {
+  currentGroup().pool = [...currentGroup().names];
+  document.getElementById("result").textContent = "—";
+  saveData();
+}
+
+render();
+</script>
+
+</body>
+</html>
